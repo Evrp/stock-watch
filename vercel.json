@@ -23,5 +23,5 @@
       "schedule": "0 5 * * *"
     }
   ],
-  "installCommand": "npm ci --include=dev"
+  "installCommand": "npm install --include=dev"
 }

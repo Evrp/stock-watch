@@ -9,3 +9,5 @@
 - After deploying, verify both `/api/health` and `/api/health/ready`. Test LIFF login, stock entry, bill confirmation, and a second tenant's access. Use a private test shop and test channel for the deployment smoke test.
 
 On Vercel Hobby, each cron can run once per day. The outbox retry runs daily at 05:15 UTC. Use a plan that supports minute-level cron scheduling if notification retries need to run every few minutes.
+
+The Vercel install command uses `npm install --include=dev` because the committed npm lockfile currently omits optional Linux packages required by npm's strict `ci` check. Regenerate and validate the lockfile on Linux before switching this command back to `npm ci`.
