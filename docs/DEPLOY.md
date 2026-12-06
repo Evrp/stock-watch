@@ -7,3 +7,5 @@
 - Set the LIFF endpoint per environment and enable the `openid` and `profile` scopes.
 - Set the S3 browser CORS rule and restrict the object's IAM policy to the Stockwatch prefix.
 - After deploying, verify both `/api/health` and `/api/health/ready`. Test LIFF login, stock entry, bill confirmation, and a second tenant's access. Use a private test shop and test channel for the deployment smoke test.
+
+On Vercel Hobby, each cron can run once per day. The outbox retry runs daily at 05:15 UTC. Use a plan that supports minute-level cron scheduling if notification retries need to run every few minutes.
