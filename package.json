@@ -1,0 +1,39 @@
+{
+  "name": "stockwatch",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "dev": "npm run build -w @stockwatch/shared && concurrently -k -n shared,api,web 'npm:watch:shared' 'npm:dev:api' 'npm:dev:web'",
+    "watch:shared": "npm run build -w @stockwatch/shared -- --watch",
+    "dev:api": "npm run dev -w @stockwatch/api",
+    "dev:web": "npm run dev -w @stockwatch/web",
+    "start:api": "node --env-file-if-exists=.env apps/api/dist/main.js",
+    "test": "npm run build -w @stockwatch/shared && npm run build -w @stockwatch/api && vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:provision": "npm run build -w @stockwatch/api && node --env-file-if-exists=.env apps/api/dist/provision-db.js",
+    "vercel-build": "npm run build -w @stockwatch/shared && npm run build -w @stockwatch/api",
+    "db:seed": "npm run vercel-build && node --env-file-if-exists=.env apps/api/dist/seed.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^4.0.0"
+  }
+}

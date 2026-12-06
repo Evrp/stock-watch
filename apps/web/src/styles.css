@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-family: system-ui, "Noto Sans Thai", sans-serif;
+  background: #101513;
+  color: #f3f5f2;
+}
+
+:focus-visible {
+  outline: 2px solid #a7f3d0;
+  outline-offset: 4px;
+}
+
+@layer components {
+  .stock-brand {
+    @apply font-bold tracking-tight text-emerald-300;
+  }
+
+  .stock-panel {
+    @apply min-w-0 rounded-2xl border border-white/10 bg-[#171f1a] p-5;
+  }
+
+  .stock-button,
+  .stock-button-primary {
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl px-4 font-medium disabled:cursor-wait disabled:opacity-60;
+  }
+
+  .stock-button {
+    @apply border border-white/15 text-stone-100 hover:border-emerald-400;
+  }
+
+  .stock-button-primary {
+    @apply bg-emerald-300 font-semibold text-emerald-950 hover:bg-emerald-200;
+  }
+
+  .stock-link {
+    @apply inline-flex min-h-12 items-center text-emerald-300 underline underline-offset-4;
+  }
+
+  .stock-nav {
+    @apply inline-flex min-h-12 items-center rounded-xl border border-white/10 px-4 font-medium text-stone-200 hover:border-emerald-400;
+  }
+
+  .stock-nav[aria-current="page"] {
+    @apply border-emerald-400 bg-emerald-950/60 text-emerald-200;
+  }
+
+  .stock-field {
+    @apply grid min-w-0 gap-2 font-medium;
+  }
+
+  .stock-input {
+    @apply min-h-12 w-full rounded-xl border border-white/15 bg-[#101513] px-3 py-2 text-base font-normal;
+  }
+
+  .stock-checkbox {
+    @apply inline-flex min-h-12 cursor-pointer items-center gap-3;
+  }
+
+  .stock-checkbox input {
+    @apply size-5 accent-emerald-400;
+  }
+
+  .stock-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .stock-table th,
+  .stock-table td {
+    @apply border-b border-white/10 px-3 py-2 align-middle;
+  }
+
+  .stock-table thead th {
+    @apply whitespace-nowrap pb-3 text-stone-300;
+  }
+}

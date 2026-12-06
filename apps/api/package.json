@@ -1,0 +1,30 @@
+{
+  "name": "@stockwatch/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "npm run build && concurrently -k -n compile,server 'tsc -p tsconfig.json --watch' 'node --watch --env-file-if-exists=../../.env dist/main.js'"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1173.0",
+    "@aws-sdk/s3-request-presigner": "^3.1173.0",
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/jwt": "^11.0.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "@stockwatch/shared": "0.1.0",
+    "csv-parse": "^6.2.1",
+    "express": "^5.1.0",
+    "mongoose": "^9.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/supertest": "^6.0.0",
+    "mongodb-memory-server-core": "^10.3.0",
+    "supertest": "^7.1.0"
+  }
+}
