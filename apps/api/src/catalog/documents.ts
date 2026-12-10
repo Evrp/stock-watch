@@ -14,6 +14,8 @@ export interface Location extends ShopDocument {
 export interface Item extends ShopDocument {
   name: string;
   normalized_name: string;
+  kind?: "category" | "product";
+  parent_id?: string | null;
   base_unit: "bottle";
   pack_size: number;
   cost_satang: number;

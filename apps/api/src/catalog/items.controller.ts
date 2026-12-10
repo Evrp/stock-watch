@@ -15,6 +15,8 @@ import {
   csvPreviewSchema,
   itemProposalSchema,
   itemUpdateSchema,
+  catalogEntryCreateSchema,
+  catalogEntryUpdateSchema,
   objectIdSchema,
 } from "@stockwatch/shared";
 import { AuditMutation, type AuditedRequest } from "../audit";
@@ -47,11 +49,13 @@ export class ItemsController {
       shopScope(req),
     );
     const options = { sort: { name: 1 as const } };
-    if (req.shopRole !== "employee") return repository.find({}, options);
+    if (req.shopRole !== "employee")
+      return repository.find({ kind: { $ne: "category" } }, options);
 
     const items = await repository.find(
       {
         is_active: true,
+        kind: { $ne: "category" },
         $or: [
           { status: "active" },
           { status: "pending", proposed_by: req.user._id },
@@ -70,6 +74,120 @@ export class ItemsController {
         status,
       }),
     );
+  }
+
+  @Roles("super_admin")
+  @Get("catalog")
+  async catalog(@Req() req: AuthenticatedRequest) {
+    const repository = new TenantScopedRepository<Item>(
+      await database(),
+      "items",
+      shopScope(req),
+    );
+    return repository.find({}, { sort: { name: 1 } });
+  }
+
+  @Roles("super_admin")
+  @Post("catalog")
+  @AuditMutation("CREATE")
+  async createCatalogEntry(@Req() req: AuditedRequest, @Body() body: unknown) {
+    const input = validate(catalogEntryCreateSchema, body);
+    const repository = new TenantScopedRepository<Item>(
+      req.audit.db,
+      "items",
+      shopScope(req),
+      req.audit.session,
+    );
+    const normalized_name = normalizeName(input.name);
+    if (await repository.findOne({ normalized_name }))
+      throw new ConflictException("Item already exists");
+    if (
+      input.parent_id &&
+      !(await repository.findOne({ _id: input.parent_id, kind: "category" }))
+    )
+      throw new NotFoundException("Parent category not found");
+    const entry = {
+      _id: newId(),
+      name: input.name,
+      normalized_name,
+      kind: input.kind,
+      parent_id: input.parent_id,
+      base_unit: "bottle" as const,
+      pack_size: input.kind === "product" ? (input.pack_size ?? 1) : 1,
+      cost_satang: input.kind === "product" ? (input.cost_satang ?? 0) : 0,
+      min_level: input.kind === "product" ? (input.min_level ?? 0) : 0,
+      is_active: true,
+      status: "active" as const,
+    };
+    const created = await repository.insert(entry);
+    await req.audit.record({
+      entity: "item",
+      entity_id: created._id,
+      before: null,
+      after: created,
+    });
+    return created;
+  }
+
+  @Roles("super_admin")
+  @Patch("catalog/:itemId")
+  @AuditMutation("UPDATE")
+  async updateCatalogEntry(
+    @Req() req: AuditedRequest,
+    @Param("itemId") id: string,
+    @Body() body: unknown,
+  ) {
+    const itemId = validate(objectIdSchema, id);
+    const patch = validate(catalogEntryUpdateSchema, body);
+    const repository = new MutableShopRepository<Item>(
+      req.audit.db,
+      "items",
+      shopScope(req),
+      req.audit.session,
+    );
+    const before = await repository.findOne({ _id: itemId });
+    if (!before) throw new NotFoundException();
+    if (
+      patch.kind === "category" &&
+      (await repository.findOne({ parent_id: itemId, kind: "product" }))
+    )
+      throw new ConflictException("Category contains products");
+    const normalized_name = patch.name
+      ? normalizeName(patch.name)
+      : before.normalized_name;
+    if (
+      normalized_name !== before.normalized_name &&
+      (await repository.findOne({ normalized_name }))
+    )
+      throw new ConflictException("Item already exists");
+    if (
+      patch.parent_id &&
+      !(await repository.findOne({ _id: patch.parent_id, kind: "category" }))
+    )
+      throw new NotFoundException("Parent category not found");
+    if (patch.parent_id === itemId)
+      throw new ConflictException("A category cannot be its own parent");
+    if (patch.parent_id && before.kind === "category") {
+      let ancestor = await repository.findOne({ _id: patch.parent_id });
+      while (ancestor?.parent_id) {
+        if (ancestor.parent_id === itemId)
+          throw new ConflictException(
+            "A category cannot be moved under its descendant",
+          );
+        ancestor = await repository.findOne({ _id: ancestor.parent_id });
+      }
+    }
+    const after = await repository.set(
+      { _id: itemId },
+      { ...patch, normalized_name },
+    );
+    await req.audit.record({
+      entity: "item",
+      entity_id: itemId,
+      before,
+      after,
+    });
+    return after;
   }
 
   @Roles("employee")

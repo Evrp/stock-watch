@@ -73,6 +73,7 @@ export class LedgerService {
         _id: itemId,
         status: "active",
         is_active: true,
+        kind: { $ne: "category" },
       }))
     ) {
       throw new NotFoundException("Active item not found");
@@ -90,6 +91,7 @@ export class LedgerService {
       _id: { $in: ids },
       status: "active",
       is_active: true,
+      kind: { $ne: "category" },
     });
     if (items.length !== ids.length)
       throw new NotFoundException("One or more active items were not found");

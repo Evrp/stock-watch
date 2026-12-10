@@ -78,6 +78,17 @@ export const itemUpdateSchema = z
   })
   .partial()
   .refine((fields) => Object.keys(fields).length > 0);
+export const catalogEntryCreateSchema = z.strictObject({
+  name: shortNameSchema,
+  kind: z.enum(["category", "product"]),
+  parent_id: objectIdSchema.nullable(),
+  pack_size: packSizeSchema.optional(),
+  cost_satang: satangSchema.max(100_000_000).optional(),
+  min_level: quantitySchema.max(1_000_000).optional(),
+});
+export const catalogEntryUpdateSchema = catalogEntryCreateSchema
+  .partial()
+  .refine((fields) => Object.keys(fields).length > 0);
 export const movementTypeSchema = z.enum([
   "OPENING",
   "RECEIVE",

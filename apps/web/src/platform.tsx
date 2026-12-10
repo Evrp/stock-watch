@@ -636,7 +636,13 @@ export function PlatformItems() {
   return (
     <ShopPicker>
       {(shop) => (
-        <ItemsWorkspace key={shop._id} shopId={shop._id} canManage canImport />
+        <ItemsWorkspace
+          key={shop._id}
+          shopId={shop._id}
+          canManage
+          canImport
+          treeMode
+        />
       )}
     </ShopPicker>
   );

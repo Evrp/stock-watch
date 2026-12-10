@@ -103,6 +103,7 @@ export class BillingService {
     const items = await this.stock.items.find({
       _id: { $in: ids },
       status: "active",
+      kind: { $ne: "category" },
     });
     if (items.length !== ids.length)
       throw new NotFoundException("Item not found");

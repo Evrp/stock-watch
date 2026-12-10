@@ -5,6 +5,7 @@ import {
   itemUpdateSchema,
 } from "@stockwatch/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { api } from "./api";
 import { useAuth } from "./auth";
@@ -19,6 +20,8 @@ type Item = {
   min_level: number;
   is_active: boolean;
   status: "active" | "pending";
+  kind?: "category" | "product";
+  parent_id?: string | null;
 };
 
 type Preview = {
@@ -34,6 +37,17 @@ type Preview = {
 };
 
 const itemKey = (shopId: string) => ["shops", shopId, "items"];
+const catalogCreateSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  kind: z.enum(["category", "product"]),
+  parent_id: z
+    .string()
+    .regex(/^[\da-f]{24}$/)
+    .nullable(),
+  pack_size: z.number().int().min(1).max(1000).optional(),
+  cost_satang: z.number().int().nonnegative().max(100_000_000).optional(),
+  min_level: z.number().int().nonnegative().max(1_000_000).optional(),
+});
 const money = new Intl.NumberFormat("th-TH", {
   style: "currency",
   currency: "THB",
@@ -221,6 +235,194 @@ function ItemImport({ shopId }: { shopId: string }) {
         <p role="alert" className="text-rose-300">
           นำเข้าไม่ได้ กรุณาดูตัวอย่างใหม่แล้วลองอีกครั้ง
         </p>
+      )}
+    </Panel>
+  );
+}
+
+function CatalogTree({ shopId }: { shopId: string }) {
+  const queryClient = useQueryClient();
+  const items = useQuery({
+    queryKey: itemKey(shopId),
+    queryFn: ({ signal }) =>
+      api<Item[]>(`/shops/${shopId}/items/catalog`, { signal }),
+  });
+  const [kind, setKind] = useState<"category" | "product">("product");
+  const [parent, setParent] = useState("");
+  const create = useMutation({
+    mutationFn: (body: z.infer<typeof catalogCreateSchema>) =>
+      api(`/shops/${shopId}/items/catalog`, {
+        method: "POST",
+        body: catalogCreateSchema.parse(body),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: itemKey(shopId) });
+      setParent("");
+    },
+  });
+  const categories =
+    items.data?.filter((item) => item.kind === "category") ?? [];
+  const products = items.data?.filter((item) => item.kind !== "category") ?? [];
+  const children = new Map<string | null, Item[]>();
+  for (const entry of [...categories, ...products]) {
+    const parentId = entry.parent_id ?? null;
+    children.set(parentId, [...(children.get(parentId) ?? []), entry]);
+  }
+  const categoryName = (id: string | null) =>
+    categories.find((entry) => entry._id === id)?.name ?? "";
+  return (
+    <Panel className="grid gap-5">
+      <div>
+        <h2 className="text-xl font-semibold">เพิ่มรายการสินค้า</h2>
+        <p className="mt-1 text-sm text-stone-300">
+          จัดหมวดหมู่และสินค้าเป็นลำดับชั้นได้
+        </p>
+      </div>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const name = String(form.get("name")).trim();
+          const price = Math.round(Number(form.get("cost") || 0) * 100);
+          create.mutate({
+            name,
+            kind,
+            parent_id: parent || null,
+            ...(kind === "product"
+              ? {
+                  pack_size: Number(form.get("pack_size") || 1),
+                  cost_satang: price,
+                  min_level: Number(form.get("min_level") || 0),
+                }
+              : {}),
+          });
+          event.currentTarget.reset();
+        }}
+      >
+        <label className="stock-field">
+          ประเภท
+          <select
+            className="stock-input"
+            value={kind}
+            onChange={(event) =>
+              setKind(event.target.value as "category" | "product")
+            }
+          >
+            <option value="category">หมวดหมู่</option>
+            <option value="product">สินค้า</option>
+          </select>
+        </label>
+        <label className="stock-field">
+          อยู่ภายใต้
+          <select
+            className="stock-input"
+            value={parent}
+            onChange={(event) => setParent(event.target.value)}
+          >
+            <option value="">ระดับบนสุด</option>
+            {categories.map((entry) => (
+              <option key={entry._id} value={entry._id}>
+                {categoryName(entry.parent_id ?? null)}
+                {entry.parent_id ? " / " : ""}
+                {entry.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="stock-field sm:col-span-2">
+          ชื่อ{kind === "category" ? "หมวดหมู่" : "สินค้า"}
+          <input className="stock-input" name="name" required maxLength={120} />
+        </label>
+        {kind === "product" && (
+          <>
+            <label className="stock-field">
+              ขวดต่อลัง
+              <input
+                className="stock-input"
+                name="pack_size"
+                type="number"
+                min={1}
+                max={1000}
+                defaultValue={1}
+                required
+              />
+            </label>
+            <label className="stock-field">
+              ต้นทุนต่อขวด (บาท)
+              <input
+                className="stock-input"
+                name="cost"
+                type="number"
+                min={0}
+                step="0.01"
+                defaultValue="0.00"
+                required
+              />
+            </label>
+            <label className="stock-field">
+              ขั้นต่ำ (ขวด)
+              <input
+                className="stock-input"
+                name="min_level"
+                type="number"
+                min={0}
+                defaultValue={0}
+                required
+              />
+            </label>
+          </>
+        )}
+        <button
+          className="stock-button-primary sm:col-span-2 justify-self-start"
+          disabled={create.isPending}
+        >
+          {create.isPending
+            ? "กำลังบันทึก"
+            : kind === "category"
+              ? "เพิ่มหมวดหมู่"
+              : "เพิ่มสินค้า"}
+        </button>
+      </form>
+      <SaveFeedback
+        error={create.error}
+        saved={create.isSuccess}
+        message="เพิ่มรายการแล้ว"
+      />
+      <RequestState query={items} />
+      {products.length === 0 && categories.length === 0 ? (
+        <p className="text-stone-300">
+          ยังไม่มีรายการ เริ่มจากเพิ่มสินค้าได้เลย หรือเลือกหมวดหมู่เพื่อจัดกลุ่มสินค้า
+        </p>
+      ) : (
+        <ul className="grid gap-2">
+          {(function renderTree(
+            parentId: string | null,
+            depth = 0,
+          ): React.ReactNode {
+            return (children.get(parentId) ?? []).map((entry) => (
+              <li key={entry._id}>
+                <div
+                  className="flex items-center justify-between rounded-xl border border-white/10 bg-black/10 px-3 py-3"
+                  style={{ marginInlineStart: depth * 20 }}
+                >
+                  <span>
+                    {entry.kind === "category" ? "▸ " : "• "}
+                    {entry.name}
+                  </span>
+                  <span className="text-sm text-stone-300">
+                    {entry.kind === "category" ? "หมวดหมู่" : "สินค้า"}
+                  </span>
+                </div>
+                {entry.kind === "category" && (
+                  <ul className="mt-2 grid gap-2">
+                    {renderTree(entry._id, depth + 1)}
+                  </ul>
+                )}
+              </li>
+            ));
+          })(null)}
+        </ul>
       )}
     </Panel>
   );
@@ -431,12 +633,13 @@ function ItemList({
   const [saved, setSaved] = useState("");
   const filtered = items.data?.filter(
     (item) =>
-      status === "all" ||
-      (status === "enabled"
-        ? item.status === "active" && item.is_active
-        : status === "disabled"
-          ? item.status === "active" && !item.is_active
-          : item.status === "pending"),
+      item.kind !== "category" &&
+      (status === "all" ||
+        (status === "enabled"
+          ? item.status === "active" && item.is_active
+          : status === "disabled"
+            ? item.status === "active" && !item.is_active
+            : item.status === "pending")),
   );
 
   return (
@@ -545,14 +748,17 @@ export function ItemsWorkspace({
   shopId,
   canManage,
   canImport = false,
+  treeMode = false,
 }: {
   shopId: string;
   canManage: boolean;
   canImport?: boolean;
+  treeMode?: boolean;
 }) {
   return (
     <>
-      {canImport && <ItemImport shopId={shopId} />}
+      {canImport && treeMode && <CatalogTree shopId={shopId} />}
+      {canImport && !treeMode && <ItemImport shopId={shopId} />}
       {!canManage && <ItemProposal />}
       <ItemList shopId={shopId} canManage={canManage} />
     </>
