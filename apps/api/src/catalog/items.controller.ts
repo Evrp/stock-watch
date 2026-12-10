@@ -114,7 +114,7 @@ export class ItemsController {
       parent_id: input.parent_id,
       base_unit: "bottle" as const,
       pack_size: input.kind === "product" ? (input.pack_size ?? 1) : 1,
-      cost_satang: input.kind === "product" ? (input.cost_satang ?? 0) : 0,
+      cost_satang: 0,
       min_level: input.kind === "product" ? (input.min_level ?? 0) : 0,
       is_active: true,
       status: "active" as const,

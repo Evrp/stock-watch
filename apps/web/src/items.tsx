@@ -284,7 +284,6 @@ function CatalogTree({ shopId }: { shopId: string }) {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const name = String(form.get("name")).trim();
-          const price = Math.round(Number(form.get("cost") || 0) * 100);
           create.mutate({
             name,
             kind,
@@ -292,7 +291,6 @@ function CatalogTree({ shopId }: { shopId: string }) {
             ...(kind === "product"
               ? {
                   pack_size: Number(form.get("pack_size") || 1),
-                  cost_satang: price,
                   min_level: Number(form.get("min_level") || 0),
                 }
               : {}),
@@ -345,18 +343,6 @@ function CatalogTree({ shopId }: { shopId: string }) {
                 min={1}
                 max={1000}
                 defaultValue={1}
-                required
-              />
-            </label>
-            <label className="stock-field">
-              ต้นทุนต่อขวด (บาท)
-              <input
-                className="stock-input"
-                name="cost"
-                type="number"
-                min={0}
-                step="0.01"
-                defaultValue="0.00"
                 required
               />
             </label>
