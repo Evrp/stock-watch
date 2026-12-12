@@ -10,10 +10,13 @@
 ```sh
 npm ci
 cp .env.example .env
+docker compose up -d mongodb
 npm run dev
 ```
 
 Open http://localhost:5173. Vite forwards `/api` to the local NestJS server. The API's liveness endpoint is `GET /api/health`. Its database readiness endpoint is `GET /api/health/ready`.
+
+The Compose service runs MongoDB 8 as a single-node replica set, which supports the transactions used by the API. The local URI in `.env.example` connects to it at `127.0.0.1:27017`. Stop the database with `docker compose down`; its data stays in the `stockwatch-mongodb-data` volume. To delete the local database and its data, use `docker compose down -v`.
 
 | Variable      | Purpose                              |
 | ------------- | ------------------------------------ |
