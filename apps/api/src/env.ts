@@ -32,6 +32,11 @@ const envSchema = z
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
+    VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
+    DEV_LOGIN_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === "production" && !env.APP_ORIGIN) {
@@ -53,3 +58,11 @@ export function readEnv(input: NodeJS.ProcessEnv = process.env) {
 }
 
 export type Env = ReturnType<typeof readEnv>;
+
+export function devLoginIsEnabled(env = readEnv()) {
+  return (
+    env.DEV_LOGIN_ENABLED &&
+    (env.VERCEL_ENV === "preview" ||
+      (env.VERCEL_ENV !== "production" && env.NODE_ENV !== "production"))
+  );
+}

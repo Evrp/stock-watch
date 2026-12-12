@@ -39,13 +39,17 @@ Set the project root to the repository root. Set `MONGODB_URI` and `NODEJS_HELPE
 
 Create a LIFF app with the `openid` and `profile` scopes. Set its endpoint URL to the deployed web origin.
 
-| Variable                | Purpose                                                                                 |
-| ----------------------- | --------------------------------------------------------------------------------------- |
-| `LINE_LOGIN_CHANNEL_ID` | ID of the LINE Login channel that owns the LIFF app.                                    |
-| `VITE_LIFF_ID`          | Public LIFF app ID embedded in the Vite bundle.                                         |
-| `JWT_SECRET`            | Server-only secret of at least 32 characters. Generate one with `openssl rand -hex 32`. |
-| `APP_ORIGIN`            | Exact frontend origin for browser mutations. Required in production.                    |
-| `MONGODB_ADMIN_URI`     | Optional database administration URI used only by the provisioning command.             |
+| Variable                 | Purpose                                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| `LINE_LOGIN_CHANNEL_ID`  | ID of the LINE Login channel that owns the LIFF app.                                    |
+| `VITE_LIFF_ID`           | Public LIFF app ID embedded in the Vite bundle.                                         |
+| `JWT_SECRET`             | Server-only secret of at least 32 characters. Generate one with `openssl rand -hex 32`. |
+| `APP_ORIGIN`             | Exact frontend origin for browser mutations. Required in production.                    |
+| `MONGODB_ADMIN_URI`      | Optional database administration URI used only by the provisioning command.             |
+| `DEV_LOGIN_ENABLED`      | Enables fake username sign-in for local development or Vercel Preview only.             |
+| `VITE_DEV_LOGIN_ENABLED` | Shows the fake username sign-in form in the web build.                                  |
+
+Set both development login variables to `true` only for local development or the Vercel Preview environment. The API rejects fake login whenever `VERCEL_ENV=production` or production is detected outside Preview. Fake accounts use separate `DEV_<username>` identities and have no shop memberships by default.
 
 Run `npm run build`, then `npm run db:provision` before signing in for the first time. This creates the collections and indexes. Use an administration URI for provisioning in production.
 
@@ -100,4 +104,4 @@ node apps/api/dist/line/print-rich-menus.js employee > employee-menu.json
 node apps/api/dist/line/print-rich-menus.js shop_admin > admin-menu.json
 ```
 
-Create each rich menu using the corresponding JSON and upload its matching PNG from `apps/api/assets/line-menus/`. Each button opens the requested page for a shop with the applicable role. Users with more than one eligible shop see a shop picker. [LINE rich menu API](https://developers.line.biz/en/reference/messaging-api/#create-rich-menu)
+Create each rich menu using the corresponding JSON and upload its matching JPG from `apps/api/assets/line-menus/`. Each button opens the requested page for a shop with the applicable role. Users with more than one eligible shop see a shop picker. [LINE rich menu API](https://developers.line.biz/en/reference/messaging-api/#create-rich-menu)

@@ -19,17 +19,18 @@ const menus = {
 
 export function richMenu(role: keyof typeof menus, liffUrl: string) {
   const base = liffUrl.replace(/\/$/, "");
+  const columns = [0, 833, 1666, 2500] as const;
   return {
     size: { width: 2500, height: 1686 },
     selected: true,
     name: `Stockwatch ${role}`,
-    chatBarText: "เปิดเมนู Stockwatch",
+    chatBarText: "เปิดเมนู",
     areas: menus[role].map(([label, page], index) => ({
       bounds: {
-        x: (index % 2) * 1250,
-        y: Math.floor(index / 2) * 562,
-        width: 1250,
-        height: 562,
+        x: columns[index % 3]!,
+        y: Math.floor(index / 3) * 843,
+        width: columns[(index % 3) + 1]! - columns[index % 3]!,
+        height: 843,
       },
       action: { type: "uri", label, uri: `${base}/entry/${role}/${page}` },
     })),

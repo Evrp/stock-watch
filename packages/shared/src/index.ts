@@ -17,6 +17,14 @@ export type MembershipRole = z.infer<typeof membershipRoleSchema>;
 export const lineLoginSchema = z.strictObject({
   id_token: z.string().min(1).max(8192),
 });
+export const devLoginSchema = z.strictObject({
+  username: z
+    .string()
+    .trim()
+    .min(2)
+    .max(40)
+    .regex(/^[a-zA-Z0-9_-]+$/),
+});
 
 export const sessionShopSchema = z.object({
   id: objectIdSchema,

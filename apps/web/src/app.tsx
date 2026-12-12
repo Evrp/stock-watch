@@ -6,6 +6,7 @@ import {
   Route,
   Routes,
 } from "react-router-dom";
+import { useState, type FormEvent } from "react";
 import { AuthProvider, useAuth } from "./auth";
 import {
   adminBillingPages,
@@ -39,7 +40,21 @@ import { VariancePage } from "./variance";
 export { Panel, roleLabels } from "./ui";
 
 function SignIn() {
-  const { liffEnabled, loading, signingIn, error, retry, signIn } = useAuth();
+  const {
+    liffEnabled,
+    devLoginEnabled,
+    loading,
+    signingIn,
+    error,
+    retry,
+    signIn,
+  } = useAuth();
+  const [username, setUsername] = useState("");
+
+  function submitDevLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    signIn(username);
+  }
 
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-xl content-center px-6 py-12">
@@ -53,11 +68,37 @@ function SignIn() {
           <p className="text-stone-300" role="status">
             กำลังตรวจสอบการเข้าสู่ระบบ
           </p>
+        ) : devLoginEnabled ? (
+          <form className="grid gap-4" onSubmit={submitDevLogin}>
+            <p className="text-sm text-amber-200">
+              โหมดทดลองสำหรับ Development และ Preview เท่านั้น
+            </p>
+            <label className="stock-field">
+              Username ทดลอง
+              <input
+                className="stock-input"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                minLength={2}
+                maxLength={40}
+                pattern="[A-Za-z0-9_-]+"
+                autoComplete="username"
+                required
+              />
+            </label>
+            <button
+              className="stock-button-primary"
+              type="submit"
+              disabled={signingIn}
+            >
+              {signingIn ? "กำลังเข้าสู่ระบบ" : "ทดลองเข้าสู่ระบบ"}
+            </button>
+          </form>
         ) : liffEnabled ? (
           <button
             className="stock-button-primary"
             type="button"
-            onClick={signIn}
+            onClick={() => signIn()}
             disabled={signingIn}
           >
             {signingIn ? "กำลังเข้าสู่ระบบ" : "เข้าสู่ระบบด้วย LINE"}

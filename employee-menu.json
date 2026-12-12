@@ -1,0 +1,89 @@
+{
+  "size": {
+    "width": 2500,
+    "height": 1686
+  },
+  "selected": true,
+  "name": "Stockwatch employee",
+  "chatBarText": "เปิดเมนู",
+  "areas": [
+    {
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "รับของ",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/employee/receive"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "นับตู้",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/employee/count"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1666,
+        "y": 0,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ของแตก",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/employee/breakage"
+      }
+    },
+    {
+      "bounds": {
+        "x": 0,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "บิลที่รอ",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/employee/pending"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ประวัติฉัน",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/employee/history"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1666,
+        "y": 843,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ช่วยเหลือ",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/employee/help"
+      }
+    }
+  ]
+}

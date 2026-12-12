@@ -1,0 +1,89 @@
+{
+  "size": {
+    "width": 2500,
+    "height": 1686
+  },
+  "selected": true,
+  "name": "Stockwatch shop_admin",
+  "chatBarText": "เปิดเมนู",
+  "areas": [
+    {
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "สรุปวันนี้",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/shop_admin/today"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "บิลรอลง",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/shop_admin/bills"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1666,
+        "y": 0,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ยอดขาย POS",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/shop_admin/sales"
+      }
+    },
+    {
+      "bounds": {
+        "x": 0,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ผลต่าง",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/shop_admin/variance"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "รายงาน",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/shop_admin/report"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1666,
+        "y": 843,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ตั้งค่า",
+        "uri": "https://liff.line.me/2013023262-oHp44M3A/entry/shop_admin/settings"
+      }
+    }
+  ]
+}

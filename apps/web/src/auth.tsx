@@ -9,6 +9,7 @@ import { useMatch, useNavigate } from "react-router-dom";
 import { api, ApiError } from "./api";
 
 const liffId = import.meta.env.VITE_LIFF_ID?.trim();
+const devLoginEnabled = import.meta.env.VITE_DEV_LOGIN_ENABLED === "true";
 const sessionKey = ["session"] as const;
 const signedOutKey = "stockwatch.signedOut";
 let liffInitialization: ReturnType<typeof initializeLiff> | undefined;
@@ -90,6 +91,7 @@ type AuthContextValue = {
   activeShop: SessionShop | null;
   inLiff: boolean;
   liffEnabled: boolean;
+  devLoginEnabled: boolean;
   loading: boolean;
   signingIn: boolean;
   signingOut: boolean;
@@ -97,7 +99,7 @@ type AuthContextValue = {
   logoutError: boolean;
   retry: () => void;
   selectShop: (shopId: string) => void;
-  signIn: () => void;
+  signIn: (username?: string) => void;
   signOut: () => void;
   openInBrowser: () => Promise<void>;
 };
@@ -119,7 +121,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const activeShop = session?.shops.find((shop) => shop.id === shopId) ?? null;
 
   const signIn = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (username?: string) => {
+      if (devLoginEnabled && username) {
+        setSignedOut(false);
+        await api("/auth/dev", {
+          method: "POST",
+          body: { username },
+        });
+        return { session: await readSession(), inLiff: false };
+      }
       const liff = await getLiff();
       if (!liff) return;
       const inLiff = liff.isInClient();
@@ -182,7 +192,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
         session,
         activeShop,
         inLiff: sessionQuery.data?.inLiff ?? false,
-        liffEnabled: Boolean(liffId),
+        liffEnabled: Boolean(liffId) || devLoginEnabled,
+        devLoginEnabled,
         loading: sessionQuery.isPending,
         signingIn: signIn.isPending,
         signingOut: signOut.isPending,
@@ -193,14 +204,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
           if (session?.shops.some((shop) => shop.id === id))
             navigate(`/shops/${id}`);
         },
-        signIn: () => {
+        signIn: (username) => {
           if (sessionQuery.isError) {
             void sessionQuery.refetch().then((result) => {
-              if (result.isSuccess && !result.data.session) signIn.mutate();
+              if (result.isSuccess && !result.data.session)
+                signIn.mutate(username);
             });
             return;
           }
-          signIn.mutate();
+          signIn.mutate(username);
         },
         signOut: signOut.mutate,
         openInBrowser: async () => {

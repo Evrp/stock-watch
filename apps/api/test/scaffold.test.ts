@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Load the deployment entry point with the same decorator metadata as production.
 const requireBuilt = createRequire(import.meta.url);
-const { readEnv } = requireBuilt(
+const { devLoginIsEnabled, readEnv } = requireBuilt(
   "../dist/env.js",
 ) as typeof import("../src/env");
 const entry = requireBuilt("../../../api/index.js") as Parameters<
@@ -25,6 +25,39 @@ describe("API bootstrap", () => {
     ).toThrow(
       "Invalid API environment: MONGODB_URI, LINE_LOGIN_CHANNEL_ID, JWT_SECRET, PORT",
     );
+  });
+
+  it("allows fake logins only when explicitly enabled outside Vercel production", () => {
+    const base = {
+      MONGODB_URI: "mongodb://127.0.0.1:27017/stockwatch",
+      LINE_LOGIN_CHANNEL_ID: "1234567890",
+      JWT_SECRET: "local-test-secret-repeat-only-for-tests",
+      DEV_LOGIN_ENABLED: "true",
+    };
+
+    expect(
+      devLoginIsEnabled(readEnv({ ...base, NODE_ENV: "development" })),
+    ).toBe(true);
+    expect(
+      devLoginIsEnabled(
+        readEnv({
+          ...base,
+          NODE_ENV: "production",
+          VERCEL_ENV: "preview",
+          APP_ORIGIN: "https://preview.example",
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      devLoginIsEnabled(
+        readEnv({
+          ...base,
+          NODE_ENV: "production",
+          VERCEL_ENV: "production",
+          APP_ORIGIN: "https://stockwatch.example",
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("serves the shared health contract through the deployed entry point", async () => {

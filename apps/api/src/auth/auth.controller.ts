@@ -3,15 +3,16 @@ import {
   Controller,
   Get,
   HttpCode,
+  NotFoundException,
   Post,
   Req,
   Res,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import { lineLoginSchema } from "@stockwatch/shared";
+import { devLoginSchema, lineLoginSchema } from "@stockwatch/shared";
 import type { Response } from "express";
 import { linkMenuForUser } from "../line/webhook";
-import { readEnv } from "../env";
+import { devLoginIsEnabled, readEnv } from "../env";
 import { validate } from "../validation";
 import {
   Public,
@@ -46,6 +47,27 @@ export class AuthController {
     const identity = await verifyLineIdToken(id_token);
     const user = await registerLineLogin(identity.id, identity.name);
     await linkMenuForUser(user.line_user_id).catch(() => undefined);
+    const token = await this.jwt.signAsync({}, { subject: user._id });
+    res.cookie(sessionCookieName, token, {
+      ...cookieOptions(),
+      maxAge: sessionDurationSeconds * 1000,
+    });
+  }
+
+  @Public()
+  @Post("dev")
+  @HttpCode(204)
+  async devLogin(
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!devLoginIsEnabled()) throw new NotFoundException();
+    const { username } = validate(devLoginSchema, body);
+    const normalized = username.toLowerCase();
+    const user = await registerLineLogin(
+      `DEV_${normalized}`,
+      `ทดลอง: ${username}`,
+    );
     const token = await this.jwt.signAsync({}, { subject: user._id });
     res.cookie(sessionCookieName, token, {
       ...cookieOptions(),
