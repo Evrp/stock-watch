@@ -20,10 +20,11 @@ const envSchema = z
       .regex(/^https:\/\/liff\.line\.me\/[a-zA-Z0-9-]+\/?$/)
       .optional(),
     CRON_SECRET: z.string().min(16).optional(),
-    AWS_REGION: z.string().min(1).optional(),
+    FIREBASE_STORAGE_BUCKET: z.string().min(1).optional(),
+    FIREBASE_SERVICE_ACCOUNT: z.string().min(1).optional(),
+    FIREBASE_SERVICE_ACCOUNT_FILE: z.string().min(1).optional(),
+    FIREBASE_STORAGE_EMULATOR_HOST: z.string().min(1).optional(),
     BACKDATE_DAYS: z.coerce.number().int().min(0).max(90).default(3),
-    S3_BUCKET: z.string().min(1).optional(),
-    S3_ENDPOINT: z.url().optional(),
     APP_ORIGIN: z
       .url()
       .transform((value) => new URL(value).origin)

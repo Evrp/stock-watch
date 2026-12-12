@@ -54,6 +54,50 @@
     @apply min-h-12 w-full rounded-xl border border-white/15 bg-[#101513] px-3 py-2 text-base font-normal;
   }
 
+  .bill-calendar {
+    @apply absolute left-0 top-[calc(100%+0.35rem)] z-30 w-[min(20rem,calc(100vw-3rem))] rounded-xl border border-white/15 bg-[#202923] p-4 shadow-2xl;
+  }
+
+  .bill-calendar-header {
+    @apply mb-3 flex items-center justify-between text-sm text-stone-100;
+  }
+
+  .bill-calendar-nav {
+    @apply grid size-9 place-items-center rounded-lg text-xl text-stone-200 hover:bg-white/10;
+  }
+
+  .bill-calendar-grid {
+    @apply grid grid-cols-7 gap-1 text-center;
+  }
+
+  .bill-calendar-weekday {
+    @apply py-2 text-xs font-semibold text-stone-400;
+  }
+
+  .bill-calendar-day {
+    @apply grid aspect-square place-items-center rounded-lg text-sm text-stone-100 hover:bg-emerald-950;
+  }
+
+  .bill-calendar-day.is-outside {
+    @apply text-stone-500;
+  }
+
+  .bill-calendar-day.is-selected {
+    @apply bg-emerald-300 font-bold text-emerald-950 hover:bg-emerald-200;
+  }
+
+  .bill-calendar-day.is-today:not(.is-selected) {
+    @apply ring-1 ring-emerald-300 text-emerald-200;
+  }
+
+  .bill-calendar-footer {
+    @apply mt-3 flex items-center justify-between border-t border-white/10 pt-3 text-sm text-emerald-200;
+  }
+
+  .bill-calendar-footer button {
+    @apply rounded-md px-2 py-1 hover:bg-white/10;
+  }
+
   .stock-checkbox {
     @apply inline-flex min-h-12 cursor-pointer items-center gap-3;
   }

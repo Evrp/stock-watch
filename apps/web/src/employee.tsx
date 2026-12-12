@@ -175,92 +175,6 @@ function RestockPhotos({
   );
 }
 
-function PostCount({
-  sessionId,
-  items,
-  blocked,
-}: {
-  sessionId: string;
-  items: StockItem[];
-  blocked: boolean;
-}) {
-  const { post } = useEmployeeCommands();
-  const [skip, setSkip] = useState(false);
-  const [reason, setReason] = useState("");
-  const save = useMutation({
-    networkMode: "always",
-    mutationFn: () =>
-      post(
-        `/restocks/${sessionId}/submit`,
-        {
-          skipped_post_count: true,
-          skip_reason: reason.trim(),
-        },
-        "ส่งรายการรับสินค้าโดยข้ามการนับหลังรับ",
-      ),
-  });
-
-  return (
-    <div className="grid gap-4">
-      <label className="stock-checkbox">
-        <input
-          type="checkbox"
-          checked={skip}
-          onChange={(event) => setSkip(event.target.checked)}
-          disabled={blocked || save.isPending}
-        />
-        ข้ามการนับหลังรับสินค้า
-      </label>
-      {skip ? (
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate();
-          }}
-        >
-          <label className="stock-field">
-            เหตุผลที่ข้าม
-            <textarea
-              className="stock-input"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              rows={3}
-              maxLength={500}
-              required
-              disabled={blocked || save.isPending}
-            />
-          </label>
-          <p className="text-sm text-amber-200">ผู้ดูแลร้านจะเห็นเหตุผลนี้</p>
-          <button
-            className="stock-button-primary"
-            disabled={blocked || save.isPending || !reason.trim()}
-          >
-            ส่งรายการรับสินค้า
-          </button>
-          <EmployeeFeedback result={save.data} error={save.error} />
-        </form>
-      ) : (
-        <CountForm
-          items={items}
-          blocked={blocked}
-          submitLabel="ส่งรายการรับสินค้า"
-          submit={(lines) =>
-            post(
-              `/restocks/${sessionId}/submit`,
-              {
-                skipped_post_count: false,
-                lines,
-              },
-              "นับหลังรับและส่งรายการ",
-            )
-          }
-        />
-      )}
-    </div>
-  );
-}
-
 function ReceiveSession({
   shopId,
   userId,
@@ -274,8 +188,19 @@ function ReceiveSession({
   items: StockItem[];
   startNew: () => void;
 }) {
-  const { entries } = useEmployeeCommands();
-  const [postCount, setPostCount] = useState(false);
+  const { entries, post } = useEmployeeCommands();
+  const submit = useMutation({
+    networkMode: "always",
+    mutationFn: () =>
+      post(
+        `/restocks/${sessionId}/submit`,
+        {
+          skipped_post_count: true,
+          skip_reason: "ใช้ขั้นตอนรับสินค้าแบบย่อ จึงไม่มีการนับหลังรับ",
+        },
+        "ส่งรายการรับสินค้าให้ผู้ดูแล",
+      ),
+  });
   const details = useQuery({
     queryKey: ["shops", shopId, "restocks", sessionId],
     queryFn: ({ signal }) =>
@@ -292,22 +217,19 @@ function ReceiveSession({
 
   if (session.status !== "open") {
     return (
-      <Panel className="grid gap-3">
-        <h2 className="text-xl font-semibold">{labels[session.status]}</h2>
-        <p className="text-sm text-stone-300">
-          {displayTime(session.submitted_at ?? session.started_at)}
-        </p>
-        {session.skipped_post_count && (
-          <p className="text-amber-200">
-            ข้ามการนับหลังรับ · {session.skip_reason}
+      <Panel className="grid gap-4">
+        <div>
+          <h3 className="text-xl font-semibold">{labels[session.status]}</h3>
+          <p className="mt-1 text-sm text-stone-300">
+            {displayTime(session.submitted_at ?? session.started_at)}
           </p>
-        )}
+        </div>
         <button
           className="stock-button-primary justify-self-start"
           type="button"
           onClick={startNew}
         >
-          กลับไปรายการรับสินค้า
+          เริ่มรับสินค้าใหม่
         </button>
       </Panel>
     );
@@ -327,53 +249,22 @@ function ReceiveSession({
   const canFinish =
     session.received.reduce((sum, line) => sum + line.qty_base, 0) > 0 ||
     receiving > 0;
-  const headings = ["นับก่อนรับ", "ถ่ายรูป", "ลงรับสินค้า", "นับหลังรับ"];
-  const step = !hasPhotos ? 1 : postCount ? 3 : 2;
   const names = new Map(items.map((item) => [item._id, item.name]));
 
   return (
     <Panel className="grid gap-5">
-      <ol
-        aria-label="ขั้นตอนรับสินค้า"
-        className="flex flex-wrap gap-x-4 gap-y-1 text-sm"
-      >
-        {headings.map((heading, index) => (
-          <li
-            className={
-              index === step
-                ? "font-semibold text-emerald-200"
-                : "text-stone-400"
-            }
-            key={heading}
-            aria-current={index === step ? "step" : undefined}
-          >
-            {heading}
-          </li>
-        ))}
-      </ol>
-      <h2 className="text-xl font-semibold">{headings[step]}</h2>
+      <div>
+        <h3 className="text-xl font-semibold">รับสินค้า</h3>
+        <p className="mt-1 text-sm text-stone-300">
+          {hasPhotos ? "เลือกสินค้าและกรอกจำนวนที่รับจริง" : "ถ่ายรูปบิลและสินค้าที่มาส่ง"}
+        </p>
+      </div>
       {!hasPhotos ? (
         <RestockPhotos
           shopId={shopId}
           sessionId={sessionId}
           blocked={sendingPhotos}
         />
-      ) : postCount ? (
-        <>
-          <PostCount
-            sessionId={sessionId}
-            items={items}
-            blocked={sendingFinal}
-          />
-          <button
-            className="stock-button justify-self-start"
-            type="button"
-            disabled={sendingFinal}
-            onClick={() => setPostCount(false)}
-          >
-            กลับไปลงรับสินค้า
-          </button>
-        </>
       ) : (
         <>
           <MovementForm
@@ -385,7 +276,7 @@ function ReceiveSession({
           />
           {session.received.length > 0 && (
             <div className="grid gap-2 border-t border-white/10 pt-4">
-              <h3 className="font-semibold">รายการที่บันทึกแล้ว</h3>
+              <h3 className="font-semibold">ของใหม่ที่ลงรับแล้ว</h3>
               <ul className="grid gap-1 text-sm text-stone-300">
                 {session.received.slice(-8).map((line, index) => (
                   <li key={index}>
@@ -398,11 +289,12 @@ function ReceiveSession({
           <button
             className="stock-button justify-self-start"
             type="button"
-            disabled={!canFinish || sendingFinal}
-            onClick={() => setPostCount(true)}
+            disabled={!canFinish || sendingFinal || submit.isPending}
+            onClick={() => submit.mutate()}
           >
-            ไปนับหลังรับสินค้า
+            {submit.isPending ? "กำลังส่งรายการ" : "ส่งรายการให้ผู้ดูแล"}
           </button>
+          <EmployeeFeedback result={submit.data} error={submit.error} />
         </>
       )}
       <RequestState query={details} />
@@ -432,6 +324,15 @@ export function ReceivePage() {
   const sessionId = targetSession.success ? targetSession.data : open[0]?._id;
   const openSession = (id: string) => setParams({ session: id });
   const names = new Map(list.map((location) => [location._id, location.name]));
+  const start = useMutation({
+    networkMode: "always",
+    mutationFn: () =>
+      post("/restocks", { location_id: locationId }, "เริ่มรอบรับสินค้า"),
+    onSuccess: (result) => {
+      if (result.state === "saved" && result.data.session_id)
+        openSession(result.data.session_id);
+    },
+  });
 
   return (
     <div className="grid gap-4">
@@ -468,32 +369,29 @@ export function ReceivePage() {
           startNew={() => setParams({})}
         />
       ) : (
-        locationId &&
-        restocks.isSuccess && (
+        locationId && restocks.isSuccess && (
           <Panel className="grid gap-4">
-            <h3 className="text-xl font-semibold">นับก่อนรับสินค้า</h3>
+            <div>
+              <h3 className="text-xl font-semibold">เริ่มรับสินค้า</h3>
+              <p className="mt-2 text-sm text-stone-300">
+                ถ่ายรูปของที่มาส่ง แล้วกรอกจำนวนรับจริง ระบบจะบันทึกเข้าสต็อก
+              </p>
+            </div>
             <LocationField
               locations={list}
               value={locationId}
               change={setSelectedLocation}
-              disabled={waiting}
+              disabled={waiting || start.isPending}
             />
-            <CountForm
-              key={locationId}
-              items={itemList}
-              blocked={waiting}
-              submitLabel="บันทึกยอดนับก่อนรับ"
-              submit={async (lines) => {
-                const result = await post(
-                  "/restocks",
-                  { location_id: locationId, lines },
-                  "นับก่อนรับสินค้า",
-                );
-                if (result.state === "saved" && result.data.session_id)
-                  openSession(result.data.session_id);
-                return result;
-              }}
-            />
+            <button
+              className="stock-button-primary justify-self-start"
+              type="button"
+              disabled={waiting || start.isPending || itemList.length === 0}
+              onClick={() => start.mutate()}
+            >
+              {start.isPending ? "กำลังเริ่มรอบรับ" : "เริ่มรับสินค้า"}
+            </button>
+            <EmployeeFeedback result={start.data} error={start.error} />
           </Panel>
         )
       )}
@@ -878,7 +776,7 @@ export function HelpPage() {
         <div>
           <dt className="font-semibold">รับสินค้า</dt>
           <dd className="text-stone-300">
-            นับก่อนรับ ถ่ายรูปบิลและสินค้า ลงจำนวนที่รับ แล้วนับอีกครั้งก่อนส่ง
+            นับสินค้าที่มีอยู่ ถ่ายรูปบิลและของใหม่ ลงจำนวนของที่รับ แล้วส่งให้ผู้ดูแล
           </dd>
         </div>
         <div>

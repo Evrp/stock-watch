@@ -6,8 +6,11 @@ type ApiOptions = {
 };
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
-    super(`Request failed with HTTP ${status}`);
+  constructor(
+    readonly status: number,
+    message = `Request failed with HTTP ${status}`,
+  ) {
+    super(message);
     this.name = "ApiError";
   }
 }
@@ -29,6 +32,17 @@ export async function api<T = unknown>(
     signal,
   });
 
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    let message = `Request failed with HTTP ${response.status}`;
+    if (response.status < 500) {
+      try {
+        const body = (await response.json()) as { message?: unknown };
+        if (typeof body.message === "string") message = body.message;
+      } catch {
+        // Keep the status fallback when the response has no JSON body.
+      }
+    }
+    throw new ApiError(response.status, message);
+  }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }

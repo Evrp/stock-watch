@@ -141,7 +141,7 @@ const employeeCommand = z.strictObject({
 
 export const startRestockSchema = employeeCommand.extend({
   location_id: objectIdSchema,
-  lines: countLinesSchema,
+  lines: countLinesSchema.optional(),
 });
 export const restockPhotosSchema = employeeCommand
   .extend({
@@ -164,12 +164,18 @@ export const submitRestockSchema = z.discriminatedUnion("skipped_post_count", [
     skip_reason: reasonSchema,
   }),
 ]);
-export const shiftCountSchema = startRestockSchema.extend({
+export const shiftCountSchema = employeeCommand.extend({
+  location_id: objectIdSchema,
+  lines: countLinesSchema,
   kind: countKindSchema.extract(["SHIFT_OPEN", "SHIFT_CLOSE"]),
 });
 export const breakageSchema = receiveSchema.extend({
   location_id: objectIdSchema,
   photo_url: photoUrlSchema.optional(),
+});
+export const openingStockSchema = z.strictObject({
+  location_id: objectIdSchema,
+  lines: countLinesSchema,
 });
 export const undoSchema = employeeCommand.extend({ note: reasonSchema });
 export const photoTypeSchema = z.enum([
@@ -193,8 +199,6 @@ export type Breakage = z.infer<typeof breakageSchema>;
 export type Undo = z.infer<typeof undoSchema>;
 
 export const purchaseBillCreateSchema = z.strictObject({
-  bill_no: shortNameSchema,
-  supplier: shortNameSchema,
   bill_date: businessDateSchema,
   restock_session_id: objectIdSchema.optional(),
   replaces_id: objectIdSchema.optional(),

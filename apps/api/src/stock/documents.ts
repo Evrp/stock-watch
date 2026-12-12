@@ -19,7 +19,7 @@ export interface RestockSession extends ShopDocument {
   started_by: string;
   started_at: Date;
   business_date: string;
-  pre_count_id: string;
+  pre_count_id?: string;
   post_count_id?: string;
   bill_photo_url?: string;
   goods_photo_url?: string;

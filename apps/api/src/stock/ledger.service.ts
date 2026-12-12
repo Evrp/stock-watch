@@ -162,19 +162,16 @@ export class LedgerService {
     if (existing)
       throw new ConflictException("Complete the open restock first");
     const id = newId();
-    const pre = await this.count(
-      input.location_id,
-      "PRE_RESTOCK",
-      input.lines,
-      id,
-    );
+    const pre = input.lines
+      ? await this.count(input.location_id, "PRE_RESTOCK", input.lines, id)
+      : undefined;
     const after = await this.#store.restocks.insert({
       _id: id,
       location_id: input.location_id,
       started_at: this.#now,
       started_by: this.#actor,
       business_date: this.#date,
-      pre_count_id: pre._id,
+      pre_count_id: pre?._id,
       received_count: 0,
       status: "open",
     });
@@ -267,6 +264,99 @@ export class LedgerService {
     await this.locate(input.location_id);
     const count = await this.count(input.location_id, input.kind, input.lines);
     return receipt(count._id, this.#now);
+  }
+
+  async opening(input: { location_id: string; lines: CountLine[] }) {
+    await this.locate(input.location_id);
+    const ids = input.lines.map((line) => line.item_id);
+    const items = await this.#store.items.find({
+      _id: { $in: ids },
+      status: "active",
+      is_active: true,
+      kind: { $ne: "category" },
+    });
+    if (items.length !== ids.length)
+      throw new NotFoundException("One or more active items were not found");
+    const movements = await this.#store.movements.find({
+      location_id: input.location_id,
+      item_id: { $in: ids },
+    });
+    const openingByItem = new Map<string, number>();
+    const movedAfterOpening = new Set<string>();
+    for (const movement of movements) {
+      if (movement.type === "OPENING") {
+        openingByItem.set(
+          movement.item_id,
+          (openingByItem.get(movement.item_id) ?? 0) + movement.qty_base,
+        );
+      } else {
+        movedAfterOpening.add(movement.item_id);
+      }
+    }
+    const itemNames = new Map(items.map((item) => [item._id, item.name]));
+    let recorded = 0;
+    let unchanged = 0;
+    for (const line of input.lines) {
+      const previous = openingByItem.get(line.item_id) ?? 0;
+      const delta = line.counted_qty_base - previous;
+      if (delta === 0) {
+        unchanged++;
+        continue;
+      }
+      if (movedAfterOpening.has(line.item_id)) {
+        throw new ConflictException(
+          `${itemNames.get(line.item_id) ?? "สินค้านี้"} มีรายการเคลื่อนไหวแล้ว แก้ยอดตั้งต้นไม่ได้`,
+        );
+      }
+      if (previous > 0) {
+        const movement = await this.#store.movements.insert({
+          _id: newId(),
+          item_id: line.item_id,
+          location_id: input.location_id,
+          type: "ADJUST",
+          qty_base: delta,
+          business_date: this.#date,
+          photo_urls: [],
+          note: "แก้ไขยอดตั้งต้น",
+          client_request_id: newId(),
+          created_by: this.#actor,
+          created_at: this.#now,
+        });
+        await this.request.audit.record({
+          entity: "stock_movement",
+          entity_id: movement._id,
+          before: null,
+          after: movement,
+        });
+        recorded++;
+        continue;
+      }
+      if (line.counted_qty_base === 0) {
+        unchanged++;
+        continue;
+      }
+      const movement = await this.#store.movements.insert({
+        _id: newId(),
+        item_id: line.item_id,
+        location_id: input.location_id,
+        type: "OPENING",
+        qty_base: delta,
+        business_date: this.#date,
+        photo_urls: [],
+        note: "ยอดตั้งต้น",
+        client_request_id: newId(),
+        created_by: this.#actor,
+        created_at: this.#now,
+      });
+      await this.request.audit.record({
+        entity: "stock_movement",
+        entity_id: movement._id,
+        before: null,
+        after: movement,
+      });
+      recorded++;
+    }
+    return { recorded, unchanged };
   }
 
   async breakage(input: Breakage) {

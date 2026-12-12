@@ -11,12 +11,15 @@
 npm ci
 cp .env.example .env
 docker compose up -d mongodb
+# In a second terminal:
+npm run storage:emulator
+# In the first terminal:
 npm run dev
 ```
 
 Open http://localhost:5173. Vite forwards `/api` to the local NestJS server. The API's liveness endpoint is `GET /api/health`. Its database readiness endpoint is `GET /api/health/ready`.
 
-The Compose service runs MongoDB 8 as a single-node replica set, which supports the transactions used by the API. The local URI in `.env.example` connects to it at `127.0.0.1:27017`. Stop the database with `docker compose down`; its data stays in the `stockwatch-mongodb-data` volume. To delete the local database and its data, use `docker compose down -v`.
+Compose runs MongoDB 8 as a single-node replica set, which supports the transactions used by the API. The local URI in `.env.example` connects to it at `127.0.0.1:27017`. Photos use the Firebase Storage Emulator, matching the provider in `manager-cost`, and emulator data persists under the ignored `.firebase-data/` directory. For hosted environments, set `FIREBASE_STORAGE_BUCKET` and `FIREBASE_SERVICE_ACCOUNT` to the production bucket and service account JSON. Keep service-account keys out of Git. Stop MongoDB with `docker compose down`; its data stays in the `stockwatch-mongodb-data` volume. To delete local database data, use `docker compose down -v`.
 
 | Variable      | Purpose                              |
 | ------------- | ------------------------------------ |

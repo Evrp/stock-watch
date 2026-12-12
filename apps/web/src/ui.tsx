@@ -58,10 +58,21 @@ export function SaveFeedback({
   message?: string;
 }) {
   if (error) {
-    const text =
-      error instanceof ApiError && error.status === 409
-        ? "ข้อมูลเปลี่ยนแปลงหรือซ้ำกับรายการเดิม กรุณาตรวจสอบอีกครั้ง"
-        : "บันทึกไม่ได้ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
+    let text = "บันทึกไม่ได้ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
+    if (error instanceof ApiError) {
+      if (error.status === 400)
+        text = "ข้อมูลไม่ครบหรือรูปแบบไม่ถูกต้อง กรุณาตรวจจำนวนแล้วลองอีกครั้ง";
+      else if (error.status === 401)
+        text = "เซสชันหมดอายุ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่";
+      else if (error.status === 403)
+        text = "บัญชีนี้ไม่มีสิทธิ์ทำรายการในร้านที่เลือก";
+      else if (error.status === 404)
+        text = "ไม่พบร้าน จุดเก็บ หรือรายการสินค้า กรุณารีเฟรชหน้า";
+      else if (error.status === 409)
+        text = error.message || "รายการขัดแย้งกับข้อมูลเดิม กรุณาตรวจสอบอีกครั้ง";
+      else if (error.status >= 500)
+        text = "ระบบบันทึกขัดข้อง กรุณาลองอีกครั้ง หากยังไม่ผ่านให้แจ้งผู้ดูแลระบบ";
+    }
     return (
       <p role="alert" className="text-rose-300">
         {text}

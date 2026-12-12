@@ -3,6 +3,7 @@ import {
   csvPreviewSchema,
   itemProposalSchema,
   itemUpdateSchema,
+  openingStockSchema,
 } from "@stockwatch/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -11,6 +12,8 @@ import { api } from "./api";
 import { useAuth } from "./auth";
 import { useEmployeeCommands } from "./employee-commands";
 import { Panel, RequestState, SaveFeedback } from "./ui";
+import { QuantityStepper, useLocations, useStockItems } from "./employee-fields";
+import type { PackQuantity } from "./employee-fields";
 
 type Item = {
   _id: string;
@@ -52,6 +55,106 @@ const money = new Intl.NumberFormat("th-TH", {
   style: "currency",
   currency: "THB",
 });
+
+function OpeningStock({ shopId }: { shopId: string }) {
+  const items = useStockItems(shopId);
+  const locations = useLocations(shopId);
+  const queryClient = useQueryClient();
+  const [locationId, setLocationId] = useState("");
+  const [quantities, setQuantities] = useState<Record<string, PackQuantity>>({});
+  const save = useMutation({
+    mutationFn: (lines: { item_id: string; counted_qty_base: number }[]) =>
+      api<{ recorded: number; unchanged: number }>(`/shops/${shopId}/stock/opening`, {
+        method: "POST",
+        body: openingStockSchema.parse({ location_id: locationId, lines }),
+      }),
+    onSuccess: async () => {
+      setQuantities({});
+      await queryClient.invalidateQueries({ queryKey: ["shops", shopId] });
+    },
+  });
+  const activeItems = (items.data ?? []).filter(
+    (item) => item.status === "active" && item.is_active,
+  );
+  const selectedLocation = locationId || locations.data?.[0]?._id || "";
+
+  return (
+    <Panel className="grid gap-4">
+      <div>
+        <h2 className="text-xl font-semibold">บันทึกยอดตั้งต้น</h2>
+        <p className="mt-1 text-sm text-stone-300">
+          กรอกจำนวนที่มีอยู่จริงก่อนเริ่มใช้ระบบ หน่วยเป็นลังและขวดแยก
+          ระบบจะบันทึกเป็นยอดตั้งต้นและห้ามบันทึกซ้ำในจุดเก็บเดิม
+        </p>
+      </div>
+      <RequestState query={items} />
+      <RequestState query={locations} />
+      {(locations.data?.length ?? 0) > 1 && (
+        <label className="stock-field max-w-md">
+          จุดเก็บสินค้า
+          <select
+            className="stock-input"
+            value={selectedLocation}
+            onChange={(event) => setLocationId(event.target.value)}
+            disabled={save.isPending}
+          >
+            {locations.data?.map((location) => (
+              <option key={location._id} value={location._id}>
+                {location.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {locations.data?.length === 1 && locations.data[0] && (
+        <p className="text-sm text-stone-300">จุดเก็บ {locations.data[0].name}</p>
+      )}
+      {activeItems.map((item) => (
+        <div key={item._id} className="grid gap-3 rounded-xl border border-white/10 p-3">
+          <h3 className="font-semibold">{item.name}</h3>
+          <QuantityStepper
+            item={item}
+            value={quantities[item._id]}
+            disabled={save.isPending}
+            change={(quantity) =>
+              setQuantities((current) => ({ ...current, [item._id]: quantity }))
+            }
+          />
+        </div>
+      ))}
+      <button
+        className="stock-button-primary justify-self-start"
+        type="button"
+        disabled={
+          save.isPending ||
+          !selectedLocation ||
+          !Object.keys(quantities).length ||
+          !activeItems.length
+        }
+        onClick={() => {
+          const lines = activeItems.flatMap((item) => {
+            const quantity = quantities[item._id];
+            return quantity
+              ? [{
+                  item_id: item._id,
+                  counted_qty_base:
+                    quantity.crates * item.pack_size + quantity.bottles,
+                }]
+              : [];
+          });
+          save.mutate(lines);
+        }}
+      >
+        {save.isPending ? "กำลังบันทึก" : "บันทึกยอดตั้งต้น"}
+      </button>
+      <SaveFeedback
+        error={save.error}
+        saved={save.isSuccess}
+        message={`บันทึกยอดตั้งต้น ${save.data?.recorded ?? 0} รายการ · ยอดเดิมตรงกัน ${save.data?.unchanged ?? 0} รายการ`}
+      />
+    </Panel>
+  );
+}
 
 function ItemImport({ shopId }: { shopId: string }) {
   const queryClient = useQueryClient();
@@ -743,6 +846,7 @@ export function ItemsWorkspace({
 }) {
   return (
     <>
+      {canManage && <OpeningStock shopId={shopId} />}
       {canImport && treeMode && <CatalogTree shopId={shopId} />}
       {canImport && !treeMode && <ItemImport shopId={shopId} />}
       {!canManage && <ItemProposal />}

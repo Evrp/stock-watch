@@ -62,6 +62,9 @@ type Restock = {
   submitted_at?: string;
   bill_photo_url?: string;
 };
+type RestockDetail = Restock & {
+  received: { item_id: string; qty_base: number }[];
+};
 type RecordStatus = {
   _id: string;
   status: Status;
@@ -71,7 +74,6 @@ type RecordStatus = {
 };
 type Bill = RecordStatus & {
   bill_no: string;
-  supplier: string;
   bill_date: string;
   restock_session_id?: string;
   photo_url?: string;
@@ -134,6 +136,129 @@ function makeLines(values: FormData, items: StockItem[]) {
       ? [{ item_id: _id, quantity: Number(raw) }]
       : [];
   });
+}
+
+function todayInBangkok() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function previewBillNumber(bills: Bill[], billDate: string) {
+  const prefix = `INVC${billDate.replaceAll("-", "")}-`;
+  const lastNumber = bills.reduce((max, bill) => {
+    if (!bill.bill_no.startsWith(prefix)) return max;
+    const sequence = Number(bill.bill_no.slice(prefix.length));
+    return Number.isSafeInteger(sequence) ? Math.max(max, sequence) : max;
+  }, 0);
+  return `${prefix}${String(lastNumber + 1).padStart(3, "0")}`;
+}
+
+function BillDatePicker({
+  value,
+  change,
+}: {
+  value: string;
+  change: (value: string) => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const selected = value ? new Date(`${value}T00:00:00.000Z`) : new Date(`${todayInBangkok()}T00:00:00.000Z`);
+  const [visibleMonth, setVisibleMonth] = useState(() => new Date(Date.UTC(selected.getUTCFullYear(), selected.getUTCMonth(), 1)));
+  const year = visibleMonth.getUTCFullYear();
+  const month = visibleMonth.getUTCMonth();
+  const monthTitle = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(visibleMonth);
+  const weekdays = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
+  const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const cellCount = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+  const today = todayInBangkok();
+  const formatDate = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+  const formatThaiDate = (date: string) => new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00.000Z`));
+
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: MouseEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", dismiss);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", dismiss);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <label className="stock-field">
+      วันที่บิล
+      <span className="relative block" ref={root}>
+        <input type="hidden" name="bill_date" value={value} required />
+        <button
+          className="stock-input flex items-center justify-between text-left"
+          type="button"
+          aria-label="เปิดปฏิทินวันที่บิล"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <span>{value ? formatThaiDate(value) : "เลือกวันที่บิล"}</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="size-5"
+          >
+            <rect x="3.5" y="5" width="17" height="16" rx="2" />
+            <path d="M7.5 3v4M16.5 3v4M4 9.5h16" />
+          </svg>
+        </button>
+        {open && (
+          <div className="bill-calendar" role="dialog" aria-label="เลือกวันที่บิล">
+            <div className="bill-calendar-header">
+              <strong>{monthTitle}</strong>
+              <div className="flex gap-1">
+                <button type="button" className="bill-calendar-nav" aria-label="เดือนก่อนหน้า" onClick={() => setVisibleMonth(new Date(Date.UTC(year, month - 1, 1)))}>‹</button>
+                <button type="button" className="bill-calendar-nav" aria-label="เดือนถัดไป" onClick={() => setVisibleMonth(new Date(Date.UTC(year, month + 1, 1)))}>›</button>
+              </div>
+            </div>
+            <div className="bill-calendar-grid" role="grid">
+              {weekdays.map((weekday) => <span className="bill-calendar-weekday" key={weekday}>{weekday}</span>)}
+              {Array.from({ length: cellCount }, (_, index) => {
+                const day = index - firstDay + 1;
+                const date = new Date(Date.UTC(year, month, day));
+                const iso = formatDate(date);
+                const inMonth = day > 0 && day <= daysInMonth;
+                const isSelected = iso === value;
+                const isToday = iso === today;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    role="gridcell"
+                    aria-label={formatThaiDate(iso)}
+                    aria-pressed={isSelected}
+                    className={`bill-calendar-day${inMonth ? "" : " is-outside"}${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}`}
+                    onClick={() => { change(iso); setVisibleMonth(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))); setOpen(false); }}
+                  >{date.getUTCDate()}</button>
+                );
+              })}
+            </div>
+            <div className="bill-calendar-footer">
+              <button type="button" onClick={() => { change(""); setOpen(false); }}>ล้าง</button>
+              <button type="button" onClick={() => { change(today); setVisibleMonth(new Date(`${today}T00:00:00.000Z`)); setOpen(false); }}>วันนี้</button>
+            </div>
+          </div>
+        )}
+      </span>
+    </label>
+  );
 }
 
 function QuantityTable({
@@ -302,21 +427,52 @@ function NewBillForm({
   replacement?: BillDetail;
 }) {
   const items = useStockItems(shopId);
+  const bills = useShopResource<Bill[]>(shopId, "bills");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [photo, setPhoto] = useState<File | null>(null);
-  const defaults = Object.fromEntries(
-    replacement?.lines.map((line) => [line.item_id, line.qty_base]) ?? [],
-  );
-  const available = selectableItems(items.data, defaults);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
   const initialRestock = fromRestock ?? replacement?.restock_session_id;
+  const [restockSessionId, setRestockSessionId] = useState(initialRestock ?? "");
+  const [billDate, setBillDate] = useState(
+    replacement?.bill_date ?? todayInBangkok(),
+  );
+  const restockDetail = useShopResource<RestockDetail>(
+    shopId,
+    "restocks",
+    restockSessionId || undefined,
+    Boolean(restockSessionId),
+  );
+  const receivedDefaults = Object.fromEntries(
+    (restockDetail.data?.received ?? []).map((line) => [
+      line.item_id,
+      line.qty_base,
+    ]),
+  );
+  const defaults = replacement
+    ? Object.fromEntries(
+        replacement.lines.map((line) => [line.item_id, line.qty_base]),
+      )
+    : receivedDefaults;
+  const available = selectableItems(items.data, defaults);
+  const billNoPreview = bills.data
+    ? previewBillNumber(bills.data, billDate)
+    : `INVC${billDate.replaceAll("-", "")}-…`;
+
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   const save = useMutation({
     mutationFn: async (values: FormData) => {
       const input = purchaseBillCreateSchema.parse({
-        bill_no: values.get("bill_no"),
-        supplier: values.get("supplier"),
         bill_date: values.get("bill_date"),
-        restock_session_id: values.get("restock_session_id") || undefined,
+        restock_session_id: restockSessionId || undefined,
         replaces_id: replacement?._id,
         lines: makeLines(values, available).map((line) => ({
           item_id: line.item_id,
@@ -356,45 +512,17 @@ function NewBillForm({
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="stock-field">
-            เลขที่บิล
-            <input
-              className="stock-input"
-              name="bill_no"
-              defaultValue={replacement?.bill_no}
-              required
-              maxLength={120}
-            />
+            เลขที่บิล (รันอัตโนมัติ)
+            <input className="stock-input" value={billNoPreview} readOnly />
           </label>
-          <label className="stock-field">
-            ผู้ขาย
-            <input
-              className="stock-input"
-              name="supplier"
-              defaultValue={replacement?.supplier}
-              required
-              maxLength={120}
-            />
-          </label>
-          <label className="stock-field">
-            วันที่บิล
-            <input
-              className="stock-input"
-              name="bill_date"
-              type="date"
-              defaultValue={replacement?.bill_date}
-              required
-            />
-          </label>
+          <BillDatePicker value={billDate} change={setBillDate} />
           <label className="stock-field">
             เชื่อมรายการรับสินค้า
             <select
               className="stock-input"
-              name="restock_session_id"
-              defaultValue={
-                restocks.some((restock) => restock._id === initialRestock)
-                  ? initialRestock
-                  : ""
-              }
+              value={restockSessionId}
+              onChange={(event) => setRestockSessionId(event.target.value)}
+              disabled={save.isPending}
             >
               <option value="">ยังไม่เชื่อมรายการรับ</option>
               {restocks.map((restock) => (
@@ -412,13 +540,38 @@ function NewBillForm({
           change={setPhoto}
           disabled={save.isPending}
         />
+        {(photoPreviewUrl || restockDetail.data?.bill_photo_url) && (
+          <a
+            className="stock-link justify-self-start"
+            href={photoPreviewUrl || restockDetail.data?.bill_photo_url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            ดูรูปบิล
+          </a>
+        )}
         <RequestState query={items} />
-        {items.data && (
-          <QuantityTable items={available} defaults={defaults} minimum={1} />
+        {restockSessionId && <RequestState query={restockDetail} />}
+        {restockSessionId && restockDetail.data?.received.length ? (
+          <p className="text-sm text-emerald-200">
+            เติมจำนวนจากรายการรับสินค้าแล้ว ตรวจทานและปรับให้ตรงกับบิลก่อนบันทึก
+          </p>
+        ) : null}
+        {items.data && (!restockSessionId || restockDetail.isSuccess) && (
+          <QuantityTable
+            key={`${restockSessionId}:${JSON.stringify(defaults)}`}
+            items={available}
+            defaults={defaults}
+            minimum={1}
+          />
         )}
         <button
           className="stock-button-primary justify-self-start"
-          disabled={save.isPending || available.length === 0}
+          disabled={
+            save.isPending ||
+            available.length === 0 ||
+            Boolean(restockSessionId && !restockDetail.isSuccess)
+          }
         >
           {save.isPending ? "กำลังบันทึก" : "บันทึกบิลรอยืนยัน"}
         </button>
@@ -511,7 +664,6 @@ export function BillsPage() {
                 <tr>
                   <th scope="col">วันที่บิล</th>
                   <th scope="col">เลขที่บิล</th>
-                  <th scope="col">ผู้ขาย</th>
                   <th scope="col">สถานะ</th>
                 </tr>
               </thead>
@@ -524,7 +676,6 @@ export function BillsPage() {
                         {bill.bill_no}
                       </Link>
                     </th>
-                    <td>{bill.supplier}</td>
                     <td>
                       <StatusLabel record={bill} />
                     </td>
@@ -598,9 +749,7 @@ export function BillPage() {
         <>
           <Panel className="grid gap-3">
             <h2 className="text-2xl font-bold">บิล {record.bill_no}</h2>
-            <p>
-              {record.supplier} · {record.bill_date}
-            </p>
+            <p>วันที่บิล {record.bill_date}</p>
             <StatusLabel record={record} />
             <p className="text-sm text-stone-300">
               บันทึก {displayTime(record.entered_at)}

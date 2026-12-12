@@ -17,9 +17,9 @@ export function receiveVariance(req: AuthenticatedRequest, sessionId: string) {
     const stock = new StockRepositories(db, shopScope(req), tx);
     const restock = await stock.restocks.findOne({ _id: sessionId });
     if (!restock) throw new NotFoundException();
-    const before = await stock.countLines.find({
-      count_id: restock.pre_count_id,
-    });
+    const before = restock.pre_count_id
+      ? await stock.countLines.find({ count_id: restock.pre_count_id })
+      : [];
     const after = restock.post_count_id
       ? await stock.countLines.find({ count_id: restock.post_count_id })
       : undefined;

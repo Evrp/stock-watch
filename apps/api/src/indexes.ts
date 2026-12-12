@@ -64,6 +64,7 @@ const indexes: Record<string, mongo.IndexDescription[]> = {
   purchase_bill_lines: [
     { key: { shop_id: 1, bill_id: 1, item_id: 1 }, unique: true },
   ],
+  bill_counters: [],
   bill_reconciliations: [
     {
       key: { shop_id: 1, bill_id: 1, calc_version: 1, item_id: 1 },

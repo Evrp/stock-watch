@@ -127,6 +127,25 @@ export class BillingService {
     return restock;
   }
 
+  private async nextBillNumber(billDate: string) {
+    const date = billDate.replaceAll("-", "");
+    const scope = shopScope(this.req);
+    const counterId = `${scope.shop_id}:${date}`;
+    const counter = await this.req.audit.db
+      .collection<{ _id: string; value: number }>("bill_counters")
+      .findOneAndUpdate(
+        { _id: counterId },
+        { $inc: { value: 1 } },
+        {
+          upsert: true,
+          returnDocument: "after",
+          session: this.req.audit.session,
+        },
+      );
+    if (!counter) throw new ConflictException("Could not reserve invoice number");
+    return `INVC${date}-${String(counter.value).padStart(3, "0")}`;
+  }
+
   private async setRestockStatus(
     before: RestockSession,
     status: RestockSession["status"],
@@ -153,6 +172,7 @@ export class BillingService {
       ...header
     } = input;
     const backdated = this.backdated(header.bill_date);
+    const bill_no = await this.nextBillNumber(header.bill_date);
     await this.checkItems(lines.map((line) => line.item_id));
 
     let calc_version = 1;
@@ -188,6 +208,7 @@ export class BillingService {
     const photo_url = requestedPhoto ?? restock?.bill_photo_url;
     const bill = await this.store.bills.insert({
       ...header,
+      bill_no,
       _id: newId(),
       status: "draft",
       entered_by: this.req.user._id,

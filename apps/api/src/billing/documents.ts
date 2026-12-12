@@ -6,7 +6,7 @@ export type SaleStatus = "draft" | "confirmed" | "void";
 
 export interface PurchaseBill extends ShopDocument {
   bill_no: string;
-  supplier: string;
+  supplier?: string;
   bill_date: string;
   status: BillStatus;
   entered_by: string;

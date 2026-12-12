@@ -331,7 +331,7 @@ export async function uploadPhoto(shopId: string, file: File) {
     method: "PUT",
     body: file,
     headers: signed.headers,
-    credentials: "omit",
+    credentials: "same-origin",
     referrerPolicy: "no-referrer",
   });
   if (!response.ok) throw new PhotoUploadError("อัปโหลดรูปไม่ได้ กรุณาลองอีกครั้ง");
