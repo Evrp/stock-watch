@@ -1,5 +1,6 @@
 import type { Role } from "@stockwatch/shared";
 import type { PropsWithChildren } from "react";
+import { ZodError } from "zod";
 import { ApiError } from "./api";
 
 export const roleLabels: Record<Role, string> = {
@@ -59,7 +60,9 @@ export function SaveFeedback({
 }) {
   if (error) {
     let text = "บันทึกไม่ได้ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
-    if (error instanceof ApiError) {
+    if (error instanceof ZodError) {
+      text = "ข้อมูลที่กรอกไม่ครบหรือไม่ถูกต้อง กรุณาตรวจสอบแล้วลองอีกครั้ง";
+    } else if (error instanceof ApiError) {
       if (error.status === 400)
         text = "ข้อมูลไม่ครบหรือรูปแบบไม่ถูกต้อง กรุณาตรวจจำนวนแล้วลองอีกครั้ง";
       else if (error.status === 401)

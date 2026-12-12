@@ -66,7 +66,7 @@ function OpeningStock({ shopId }: { shopId: string }) {
     mutationFn: (lines: { item_id: string; counted_qty_base: number }[]) =>
       api<{ recorded: number; unchanged: number }>(`/shops/${shopId}/stock/opening`, {
         method: "POST",
-        body: openingStockSchema.parse({ location_id: locationId, lines }),
+        body: openingStockSchema.parse({ location_id: selectedLocation, lines }),
       }),
     onSuccess: async () => {
       setQuantities({});
